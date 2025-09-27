@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Simple To‑Do List</title>
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    /* Smooth focus ring for better accessibility */
+    .focus-ring:focus {
+      outline: none;
+      box-shadow: 0 0 0 4px rgba(59,130,246,0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900 text-slate-100 antialiased">
+  <div class="max-w-5xl mx-auto p-6 md:p-10">
+    <!-- Header -->
+    <header class="mb-8">
+      <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">
+        ✅ To‑Do List
+      </h1>
+    </header>
+
+    <!-- Input Row -->
+    <section class="bg-white/10 backdrop-blur rounded-2xl border border-white/10 p-5 md:p-6 shadow-xl">
+      <h2 class="text-lg font-semibold mb-4">Add a New Task</h2>
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+        <!-- Task Name -->
+        <div class="col-span-1 md:col-span-2">
+          <label class="block text-sm text-slate-300 mb-1">Task Name</label>
+          <input id="taskName" type="text" placeholder="e.g., Prepare report"
+                 class="w-full px-3 py-2 rounded-lg bg-white/80 text-slate-900 focus-ring placeholder-slate-500">
+        </div>
+
+        <!-- Priority -->
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Priority</label>
+          <select id="taskPriority"
+                  class="w-full px-3 py-2 rounded-lg bg-white/80 text-slate-900 focus-ring">
+            <option value="High">High 🔴</option>
+            <option value="Medium" selected>Medium 🟠</option>
+            <option value="Low">Low 🟢</option>
+          </select>
+        </div>
+
+        <!-- Start Date -->
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Start Date</label>
+          <input id="startDate" type="date"
+                 class="w-full px-3 py-2 rounded-lg bg-white/80 text-slate-900 focus-ring">
+        </div>
+
+        <!-- End Date -->
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">End Date</label>
+          <input id="endDate" type="date"
+                 class="w-full px-3 py-2 rounded-lg bg-white/80 text-slate-900 focus-ring">
+        </div>
+      </div>
+
+      <!-- Add Button -->
+      <div class="mt-4 flex items-center gap-3">
+        <button id="addBtn"
+                class="inline-flex items-center gap-2 bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 transition text-white font-semibold px-5 py-2.5 rounded-xl shadow focus-ring">
+          + Add Task
+        </button>
+        <p id="formMsg" class="text-sm text-rose-300 hidden">Please fill task name and valid dates.</p>
+      </div>
+    </section>
+
+    <!-- Due Date Alerts -->
+    <section id="alertsSection" class="mt-8 hidden">
+      <div class="bg-gradient-to-r from-rose-500/20 to-orange-500/20 border border-rose-400/30 rounded-2xl p-4 mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-2xl">⚠️</span>
+          <h3 class="text-lg font-semibold text-rose-200">Due Date Reminders</h3>
+        </div>
+        <div id="alertsList" class="space-y-2">
+          <!-- Alert items will be inserted here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Tasks Table -->
+    <section class="mt-8 bg-white/5 rounded-2xl border border-white/10 overflow-hidden">
+      <div class="px-5 py-4 flex items-center justify-between">
+        <h3 class="text-lg font-semibold">Tasks</h3>
+        <div class="flex items-center gap-2 text-sm">
+          <span class="px-2 py-1 rounded bg-green-500/20 text-green-300">Low</span>
+          <span class="px-2 py-1 rounded bg-amber-500/20 text-amber-300">Medium</span>
+          <span class="px-2 py-1 rounded bg-rose-500/20 text-rose-300">High</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm">
+          <thead class="bg-white/10 text-slate-200">
+            <tr>
+              <th class="py-3 px-4">Task Name</th>
+              <th class="py-3 px-4">Start Date</th>
+              <th class="py-3 px-4">Due Date</th>
+              <th class="py-3 px-4">Priority</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4">Due Alert</th>
+              <th class="py-3 px-4">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="taskBody" class="divide-y divide-white/10">
+            <!-- Rows injected here -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let tasks = [];
+    let taskIdCounter = 1;
+
+    // Get today's date in YYYY-MM-DD format
+    function getTodayDate() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    // Set default dates
+    document.getElementById('startDate').value = getTodayDate();
+    document.getElementById('endDate').value = getTodayDate();
+
+    // Calculate days until due date
+    function getDaysUntilDue(dueDate) {
+      const today = new Date();
+      const due = new Date(dueDate);
+      const diffTime = due - today;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      return diffDays;
+    }
+
+    // Get due date alert info
+    function getDueDateAlert(dueDate, status) {
+      if (status === 'Completed') return { text: '', class: '', icon: '' };
+      
+      const daysUntil = getDaysUntilDue(dueDate);
+      
+      if (daysUntil < 0) {
+        return { 
+          text: `${Math.abs(daysUntil)} days overdue`, 
+          class: 'bg-red-500/20 text-red-300 border border-red-400/30', 
+          icon: '🚨' 
+        };
+      } else if (daysUntil === 0) {
+        return { 
+          text: 'Due today', 
+          class: 'bg-orange-500/20 text-orange-300 border border-orange-400/30', 
+          icon: '⏰' 
+        };
+      } else if (daysUntil === 1) {
+        return { 
+          text: 'Due tomorrow', 
+          class: 'bg-yellow-500/20 text-yellow-300 border border-yellow-400/30', 
+          icon: '⚡' 
+        };
+      } else if (daysUntil <= 3) {
+        return { 
+          text: `${daysUntil} days left`, 
+          class: 'bg-blue-500/20 text-blue-300 border border-blue-400/30', 
+          icon: '📅' 
+        };
+      } else {
+        return { text: '', class: '', icon: '' };
+      }
+    }
+
+    // Update due date alerts section
+    function updateAlerts() {
+      const alertsSection = document.getElementById('alertsSection');
+      const alertsList = document.getElementById('alertsList');
+      
+      // Get tasks that need alerts (not completed and within 3 days or overdue)
+      const alertTasks = tasks.filter(task => {
+        if (task.status === 'Completed') return false;
+        const daysUntil = getDaysUntilDue(task.endDate);
+        return daysUntil <= 3;
+      }).sort((a, b) => getDaysUntilDue(a.endDate) - getDaysUntilDue(b.endDate));
+
+      if (alertTasks.length === 0) {
+        alertsSection.classList.add('hidden');
+        return;
+      }
+
+      alertsSection.classList.remove('hidden');
+      alertsList.innerHTML = alertTasks.map(task => {
+        const alert = getDueDateAlert(task.endDate, task.status);
+        return `
+          <div class="flex items-center justify-between p-3 rounded-lg ${alert.class}">
+            <div class="flex items-center gap-3">
+              <span class="text-lg">${alert.icon}</span>
+              <div>
+                <span class="font-medium">${task.name}</span>
+                <span class="text-sm opacity-80 ml-2">${alert.text}</span>
+              </div>
+            </div>
+            <span class="text-xs opacity-70">Due: ${task.endDate}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Add task function
+    function addTask() {
+      const name = document.getElementById('taskName').value.trim();
+      const priority = document.getElementById('taskPriority').value;
+      const startDate = document.getElementById('startDate').value;
+      const endDate = document.getElementById('endDate').value;
+      const formMsg = document.getElementById('formMsg');
+
+      // Validation
+      if (!name || !startDate || !endDate) {
+        formMsg.textContent = 'Please fill task name and valid dates.';
+        formMsg.classList.remove('hidden');
+        return;
+      }
+
+      if (new Date(startDate) > new Date(endDate)) {
+        formMsg.textContent = 'Start date cannot be after end date.';
+        formMsg.classList.remove('hidden');
+        return;
+      }
+
+      formMsg.classList.add('hidden');
+
+      // Create task
+      const task = {
+        id: taskIdCounter++,
+        name,
+        priority,
+        startDate,
+        endDate,
+        status: 'Pending'
+      };
+
+      tasks.push(task);
+      renderTasks();
+      updateAlerts();
+
+      // Clear form
+      document.getElementById('taskName').value = '';
+      document.getElementById('taskPriority').value = 'Medium';
+      document.getElementById('startDate').value = getTodayDate();
+      document.getElementById('endDate').value = getTodayDate();
+    }
+
+    // Toggle task status
+    function toggleStatus(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (task) {
+        task.status = task.status === 'Pending' ? 'Completed' : 'Pending';
+        renderTasks();
+        updateAlerts();
+      }
+    }
+
+    // Delete task
+    function deleteTask(taskId) {
+      tasks = tasks.filter(t => t.id !== taskId);
+      renderTasks();
+      updateAlerts();
+    }
+
+    // Render tasks table
+    function renderTasks() {
+      const tbody = document.getElementById('taskBody');
+      
+      if (tasks.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-400">
+              No tasks yet. Add your first task above! 📝
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = tasks.map(task => {
+        const priorityColors = {
+          'High': 'bg-rose-500/20 text-rose-300',
+          'Medium': 'bg-amber-500/20 text-amber-300',
+          'Low': 'bg-green-500/20 text-green-300'
+        };
+
+        const statusColors = {
+          'Pending': 'bg-blue-500/20 text-blue-300',
+          'Completed': 'bg-green-500/20 text-green-300'
+        };
+
+        const alert = getDueDateAlert(task.endDate, task.status);
+
+        return `
+          <tr class="hover:bg-white/5 transition-colors">
+            <td class="py-3 px-4 font-medium ${task.status === 'Completed' ? 'line-through opacity-60' : ''}">${task.name}</td>
+            <td class="py-3 px-4 text-slate-300">${task.startDate}</td>
+            <td class="py-3 px-4 text-slate-300">${task.endDate}</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-1 rounded text-xs font-medium ${priorityColors[task.priority]}">
+                ${task.priority}
+              </span>
+            </td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-1 rounded text-xs font-medium ${statusColors[task.status]}">
+                ${task.status}
+              </span>
+            </td>
+            <td class="py-3 px-4">
+              ${alert.text ? `
+                <span class="px-2 py-1 rounded text-xs font-medium ${alert.class}">
+                  ${alert.icon} ${alert.text}
+                </span>
+              ` : '<span class="text-slate-500 text-xs">On track</span>'}
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <button onclick="toggleStatus(${task.id})" 
+                        class="px-3 py-1 rounded text-xs font-medium transition ${
+                          task.status === 'Pending' 
+                            ? 'bg-green-500/20 text-green-300 hover:bg-green-500/30' 
+                            : 'bg-blue-500/20 text-blue-300 hover:bg-blue-500/30'
+                        }">
+                  ${task.status === 'Pending' ? '✓ Complete' : '↻ Reopen'}
+                </button>
+                <button onclick="deleteTask(${task.id})" 
+                        class="px-3 py-1 rounded text-xs font-medium bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 transition">
+                  🗑 Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Event listeners
+    document.getElementById('addBtn').addEventListener('click', addTask);
+    document.getElementById('taskName').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') addTask();
+    });
+
+    // Initial render
+    renderTasks();
+    updateAlerts();
+  </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'985a51ed0154182b',t:'MTc1ODk2ODk2Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
